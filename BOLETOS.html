@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Overlay Boletos TikTok LIVE - Volvo 9800 & Flota</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+        }
+
+        /* Fondo oscuro suave solo cuando el panel está abierto fuera de OBS */
+        body.editor-mode {
+            background: radial-gradient(circle at center, #1e293b 0%, #090d16 100%);
+        }
+
+        #stage-wrapper {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        #overlay-canvas {
+            width: 1080px;
+            height: 1920px;
+            position: relative;
+            transform-origin: center center;
+            background: transparent;
+            overflow: hidden;
+        }
+
+        /* ==================== HUD SUPERIOR: PASAJEROS Y BUS ==================== */
+        .top-hud {
+            position: absolute;
+            top: 190px; /* Libre arriba para interfaz nativa de TikTok */
+            left: 24px;
+            right: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            z-index: 10;
+        }
+
+        /* Lista de Pasajeros en 4 columnas */
+        .passenger-card {
+            background: rgba(6, 10, 19, 0.88);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 16px;
+            padding: 12px 18px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7);
+        }
+
+        .passenger-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 6px;
+        }
+
+        .passenger-title {
+            color: #ffffff;
+            font-weight: 900;
+            font-size: 16px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .bus-model-tag {
+            background: rgba(56, 189, 248, 0.18);
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            color: #7dd3fc;
+            font-size: 12px;
+            font-weight: 800;
+            padding: 2px 10px;
+            border-radius: 999px;
+            text-transform: uppercase;
+        }
+
+        .passenger-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 4px 14px;
+        }
+
+        .passenger-row {
+            display: flex;
+            align-items: center;
+            font-size: 13.5px;
+            font-weight: 700;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.32;
+        }
+
+        .p-num {
+            font-family: 'JetBrains Mono', monospace;
+            color: #38bdf8;
+            font-weight: 800;
+            min-width: 24px;
+        }
+
+        .p-num.taken {
+            color: #fbbf24;
+        }
+
+        .p-name {
+            color: #f1f5f9;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .p-name.empty {
+            color: #64748b;
+        }
+
+        /* Fila intermedia: Plano del Autobús + Contador Banner */
+        .bus-and-cta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+        }
+
+        /* Contenedor del plano del autobús */
+        .bus-blueprint-wrapper {
+            flex: 1;
+            max-width: 660px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .bus-chassis {
+            background: rgba(6, 10, 19, 0.9);
+            border: 2.5px solid rgba(255, 255, 255, 0.4);
+            border-radius: 26px 16px 16px 26px; /* Frente redondeado a la izquierda */
+            padding: 12px 16px 12px 12px;
+            position: relative;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.75);
+            display: flex;
+            align-items: stretch;
+            gap: 12px;
+        }
+
+        /* Parabrisas / Cabina del operador a la izquierda */
+        .driver-cabin {
+            width: 48px;
+            border-right: 2px dashed rgba(255, 255, 255, 0.25);
+            padding-right: 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .steering-wheel-box {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: rgba(56, 189, 248, 0.15);
+            border: 1.5px solid rgba(56, 189, 248, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #38bdf8;
+        }
+
+        .door-step {
+            width: 32px;
+            height: 22px;
+            border: 1.5px solid rgba(255, 255, 255, 0.25);
+            border-radius: 4px;
+            font-size: 8px;
+            font-weight: 800;
+            color: rgba(255, 255, 255, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-transform: uppercase;
+        }
+
+        /* Interior de asientos (filas y pasillo central) */
+        .cabin-interior {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .seat-line {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 5px;
+        }
+
+        .bus-aisle {
+            height: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .bus-aisle::after {
+            content: '';
+            width: 92%;
+            height: 1px;
+            border-top: 1px dashed rgba(255, 255, 255, 0.18);
+        }
+
+        .seat-cell {
+            flex: 1;
+            max-width: 40px;
+            height: 27px;
+            border-radius: 6px;
+            background: #f8fafc;
+            color: #0f172a;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 800;
+            font-size: 12.5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1.5px solid #cbd5e1;
+            box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25), 0 2px 4px rgba(0, 0, 0, 0.5);
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .seat-cell.occupied {
+            background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+            color: #ffffff;
+            border-color: #fca5a5;
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.8);
+        }
+
+        .seat-cell.recent {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: #ffffff;
+            border-color: #fef08a;
+            animation: pulseSeat 1s ease-in-out 4;
+        }
+
+        .wc-cell {
+            flex: 1;
+            max-width: 40px;
+            height: 27px;
+            border-radius: 6px;
+            background: rgba(30, 41, 59, 0.9);
+            border: 1.5px dashed rgba(148, 163, 184, 0.45);
+            color: #94a3b8;
+            font-size: 10px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .spacer-cell {
+            flex: 1;
+            max-width: 40px;
+            height: 27px;
+        }
+
+        .deck-pill {
+            position: absolute;
+            top: -11px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #0f172a;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            color: #f8fafc;
+            font-size: 10.5px;
+            font-weight: 900;
+            padding: 1px 12px;
+            border-radius: 999px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        @keyframes pulseSeat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.24); box-shadow: 0 0 18px #facc15; }
+        }
+
+        /* Banner Derecho: Adquiere tu boleto */
+        .cta-box {
+            width: 355px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+        }
+
+        .mascot-svg {
+            width: 108px;
+            height: 108px;
+            filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.85));
+            margin-bottom: -6px;
+            animation: bobbing 2.8s ease-in-out infinite;
+        }
+
+        @keyframes bobbing {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+
+        .cta-headline {
+            font-weight: 900;
+            font-size: 25px;
+            color: #ffffff;
+            text-transform: uppercase;
+            line-height: 1.05;
+            text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 4px 10px rgba(0,0,0,0.9);
+        }
+
+        .cta-spots {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 800;
+            font-size: 46px;
+            color: #facc15;
+            line-height: 1.05;
+            margin-top: 2px;
+            text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 5px 14px rgba(0,0,0,0.95);
+        }
+
+        .cta-pill {
+            margin-top: 4px;
+            background: rgba(0, 0, 0, 0.82);
+            border: 1px solid rgba(250, 204, 21, 0.55);
+            color: #fef08a;
+            font-size: 12px;
+            font-weight: 800;
+            padding: 4px 12px;
+            border-radius: 999px;
+            text-transform: uppercase;
+        }
+
+        /* ==================== IMPRESORA DE BOLETO INFERIOR ==================== */
+        .printer-wrapper {
+            position: absolute;
+            bottom: 330px; /* Encima del chat de TikTok LIVE */
+            left: 26px;
+            width: 620px;
+            z-index: 30;
+            pointer-events: none;
+        }
+
+        .printer-slot-bar {
+            width: 100%;
+            height: 14px;
+            background: linear-gradient(180deg, #090d16 0%, #334155 100%);
+            border-radius: 8px 8px 0 0;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.85);
+            opacity: 0;
+            transform: scaleX(0.92);
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .printer-wrapper.active .printer-slot-bar {
+            opacity: 1;
+            transform: scaleX(1);
+        }
+
+        .ticket-clip-area {
+            overflow: hidden;
+            padding: 0 6px 20px 6px;
+        }
+
+        .thermal-ticket {
+            background: #ffffff;
+            color: #0f172a;
+            border-radius: 0 0 18px 18px;
+            padding: 20px 24px 22px 24px;
+            box-shadow: 0 22px 48px rgba(0, 0, 0, 0.8);
+            border-left: 1px solid #e2e8f0;
+            border-right: 1px solid #e2e8f0;
+            border-bottom: 4px dashed #cbd5e1;
+            transform: translateY(-115%);
+            opacity: 0;
+            transition: transform 1.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+        }
+
+        .thermal-ticket.slide-in {
+            transform: translateY(0%);
+            opacity: 1;
+        }
+
+        .thermal-ticket.slide-out {
+            transform: translateY(-115%);
+            opacity: 0;
+            transition: transform 0.8s cubic-bezier(0.55, 0, 1, 0.45), opacity 0.55s ease;
+        }
+
+        .t-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            padding-bottom: 14px;
+            border-bottom: 1.5px solid #e2e8f0;
+        }
+
+        .t-seat-badge {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .t-seat-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 36px;
+            font-weight: 800;
+            color: #4c1d95;
+            line-height: 1;
+        }
+
+        .t-type-label {
+            font-size: 15px;
+            font-weight: 800;
+            color: #5b21b6;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .t-lbl {
+            font-size: 12.5px;
+            color: #64748b;
+            font-weight: 600;
+        }
+
+        .t-val-lg {
+            font-size: 18px;
+            font-weight: 800;
+            color: #0f172a;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 340px;
+        }
+
+        .t-avatar-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 190px;
+            flex-shrink: 0;
+        }
+
+        .neon-ring {
+            width: 120px;
+            height: 120px;
+            border-radius: 18px;
+            padding: 4px;
+            background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 50%, #06b6d4 100%);
+            box-shadow: 0 6px 18px rgba(236, 72, 153, 0.45);
+            margin-bottom: 10px;
+        }
+
+        .neon-ring img {
+            width: 100%;
+            height: 100%;
+            border-radius: 14px;
+            object-fit: cover;
+            border: 2px solid #ffffff;
+            background: #0f172a;
+        }
+
+        .barcode-bars {
+            width: 100%;
+            height: 32px;
+            background: repeating-linear-gradient(
+                90deg,
+                #0f172a 0px, #0f172a 3px,
+                transparent 3px, transparent 6px,
+                #0f172a 6px, #0f172a 7px,
+                transparent 7px, transparent 11px,
+                #0f172a 11px, #0f172a 15px,
+                transparent 15px, transparent 18px,
+                #0f172a 18px, #0f172a 20px,
+                transparent 20px, transparent 24px
+            );
+        }
+
+        .t-body {
+            display: grid;
+            grid-template-columns: 1.05fr 0.95fr;
+            gap: 18px;
+            padding-top: 15px;
+        }
+
+        .t-route-col {
+            border-right: 1.5px solid #e2e8f0;
+            padding-right: 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .brand-display {
+            min-height: 48px;
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .brand-text-badge {
+            font-size: 28px;
+            font-weight: 900;
+            font-style: italic;
+            color: #1e3a8a;
+            letter-spacing: -0.03em;
+            text-transform: uppercase;
+            border-left: 6px solid #0d9488;
+            padding-left: 10px;
+            line-height: 1.1;
+        }
+
+        .timeline-box {
+            position: relative;
+            padding-left: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .timeline-box::before {
+            content: '';
+            position: absolute;
+            left: 7px;
+            top: 10px;
+            bottom: 22px;
+            border-left: 2px dotted #94a3b8;
+        }
+
+        .stop-node {
+            position: relative;
+        }
+
+        .origin-circle {
+            position: absolute;
+            left: -24px;
+            top: 2px;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            border: 3px solid #475569;
+            background: #ffffff;
+        }
+
+        .dest-pin {
+            position: absolute;
+            left: -25px;
+            top: 1px;
+            width: 17px;
+            height: 17px;
+            color: #0d9488;
+        }
+
+        .t-meta-col {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+
+        .t-meta-val {
+            font-size: 15px;
+            font-weight: 800;
+            color: #0f172a;
+            text-transform: uppercase;
+        }
+
+        /* ==================== PANEL DE CONTROL OCULTO (TECLA H) ==================== */
+        #admin-panel {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            width: 410px;
+            max-height: calc(100vh - 32px);
+            overflow-y: auto;
+            background: rgba(10, 15, 28, 0.96);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 18px;
+            padding: 18px;
+            color: #f8fafc;
+            z-index: 9999;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+            transition: transform 0.3s ease, opacity 0.3s ease;
+        }
+
+        #admin-panel.is-hidden {
+            transform: translateX(120%);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #hint-toggle-btn {
+            position: fixed;
+            bottom: 14px;
+            right: 14px;
+            background: rgba(15, 23, 42, 0.85);
+            color: #e2e8f0;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 7px 14px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+            z-index: 9998;
+            opacity: 0.2;
+            transition: opacity 0.2s;
+        }
+
+        #hint-toggle-btn:hover {
+            opacity: 1;
+        }
+
+        #toast-banner {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100px);
+            background: #10b981;
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 13.5px;
+            padding: 10px 22px;
+            border-radius: 999px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
+            z-index: 10000;
+            transition: transform 0.3s ease;
+        }
+
+        #toast-banner.visible {
+            transform: translateX(-50%) translateY(0);
+        }
+    </style>
+</head>
+<body class="editor-mode">
+
+    <div id="toast-banner">Listo</div>
+
+    <button id="hint-toggle-btn" onclick="toggleAdminPanel(true)">
+        ⚙️ Menú de Viaje (Tecla H)
+    </button>
+
+    <!-- Lienzo Principal 1080x1920 -->
+    <div id="stage-wrapper">
+        <div id="overlay-canvas">
+
+            <!-- HUD SUPERIOR -->
+            <div class="top-hud">
+                <!-- Tabla de Pasajeros -->
+                <div class="passenger-card">
+                    <div class="passenger-header">
+                        <span class="passenger-title">Pasajeros a Bordo</span>
+                        <span class="bus-model-tag" id="hud-bus-label">Volvo 9800 • 44 Asientos (2+2)</span>
+                    </div>
+                    <div class="passenger-grid" id="passenger-list-grid"></div>
+                </div>
+
+                <!-- Plano del Autobús + Banner -->
+                <div class="bus-and-cta">
+                    <div class="bus-blueprint-wrapper" id="bus-blueprint-container">
+                        <!-- Se construye dinámicamente según el autobús elegido -->
+                    </div>
+
+                    <div class="cta-box">
+                        <svg class="mascot-svg" viewBox="0 0 120 120" fill="none">
+                            <circle cx="60" cy="68" r="38" fill="#FDE68A" stroke="#0F172A" stroke-width="4"/>
+                            <path d="M28 48L22 20L46 34Z" fill="#D97706" stroke="#0F172A" stroke-width="4" stroke-linejoin="round"/>
+                            <path d="M92 48L98 20L74 34Z" fill="#D97706" stroke="#0F172A" stroke-width="4" stroke-linejoin="round"/>
+                            <path d="M36 32C36 22 84 22 84 32L88 38H32L36 32Z" fill="#1D4ED8" stroke="#0F172A" stroke-width="3"/>
+                            <rect x="30" y="36" width="60" height="6" rx="3" fill="#0F172A"/>
+                            <circle cx="60" cy="30" r="4" fill="#FACC15"/>
+                            <circle cx="46" cy="62" r="6" fill="#0F172A"/>
+                            <circle cx="44" cy="60" r="2" fill="#FFFFFF"/>
+                            <circle cx="74" cy="62" r="6" fill="#0F172A"/>
+                            <circle cx="72" cy="60" r="2" fill="#FFFFFF"/>
+                            <path d="M56 71L60 75L64 71Z" fill="#F43F5E"/>
+                            <path d="M50 78C54 83 66 83 70 78" stroke="#0F172A" stroke-width="3.5" stroke-linecap="round"/>
+                            <rect x="88" y="66" width="18" height="22" rx="8" fill="#FEF3C7" stroke="#0F172A" stroke-width="3.5"/>
+                            <path d="M95 66V55C95 51 101 51 101 55V66" fill="#FEF3C7" stroke="#0F172A" stroke-width="3.5" stroke-linecap="round"/>
+                        </svg>
+                        <div class="cta-headline">ADQUIERE TU BOLETO</div>
+                        <div class="cta-spots" id="hud-free-spots">44</div>
+                        <div class="cta-pill" id="hud-gift-label">🎁 ENVÍA "ERES INCREÍBLE"</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- IMPRESORA DE BOLETO (INFERIOR IZQUIERDA) -->
+            <div class="printer-wrapper" id="printer-wrapper">
+                <div class="printer-slot-bar"></div>
+                <div class="ticket-clip-area">
+                    <div class="thermal-ticket" id="thermal-ticket">
+                        <div class="t-header">
+                            <div>
+                                <div class="t-seat-badge">
+                                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#5b21b6" stroke-width="2.3">
+                                        <path d="M7 18v-6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v6"/>
+                                        <path d="M5 10V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4"/>
+                                        <path d="M4 18h16M6 18v3M18 18v3"/>
+                                    </svg>
+                                    <span class="t-seat-num" id="tk-seat">01</span>
+                                    <span class="t-type-label" id="tk-purchase-type">COMPRA ÚNICA</span>
+                                </div>
+                                <div class="mb-2">
+                                    <div class="t-lbl">Nombre/Name</div>
+                                    <div class="t-val-lg" id="tk-user">@pasajero_vip</div>
+                                </div>
+                                <div>
+                                    <div class="t-lbl">Precio/Price</div>
+                                    <div class="t-val-lg" id="tk-price">1 ERES INCREÍBLE</div>
+                                </div>
+                            </div>
+
+                            <div class="t-avatar-box">
+                                <div class="neon-ring">
+                                    <img id="tk-avatar" src="https://placehold.co/150x150/1e293b/ffffff?text=VIP" alt="Avatar">
+                                </div>
+                                <div class="barcode-bars"></div>
+                            </div>
+                        </div>
+
+                        <div class="t-body">
+                            <div class="t-route-col">
+                                <div class="brand-display" id="tk-brand-box">
+                                    <div class="brand-text-badge">ETN TURISTAR</div>
+                                </div>
+
+                                <div class="timeline-box">
+                                    <div class="stop-node">
+                                        <div class="origin-circle"></div>
+                                        <div class="t-lbl">Origen/From</div>
+                                        <div class="text-sm font-extrabold text-slate-800 mt-0.5" id="tk-datetime">VIE 11 DIC &nbsp; 00:00 h</div>
+                                        <div class="text-base font-black text-slate-950 uppercase" id="tk-origin">MORELIA</div>
+                                    </div>
+                                    <div class="stop-node">
+                                        <svg class="dest-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                                            <path d="M12 21s-6-5.686-6-10a6 6 0 1 1 12 0c0 4.314-6 10-6 10z"/>
+                                            <circle cx="12" cy="11" r="2.2"/>
+                                        </svg>
+                                        <div class="t-lbl">Destino/To</div>
+                                        <div class="text-base font-black text-slate-950 uppercase" id="tk-destination">GUADALAJARA</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="t-meta-col">
+                                <div>
+                                    <div class="t-lbl">Servicio/Service</div>
+                                    <div class="t-meta-val" id="tk-service">DE LUJO</div>
+                                </div>
+                                <div>
+                                    <div class="t-lbl">Viaje/Travel</div>
+                                    <div class="t-meta-val" id="tk-travel">48077</div>
+                                </div>
+                                <div>
+                                    <div class="t-lbl">Número de operación</div>
+                                    <div class="t-meta-val" id="tk-op">200059395803</div>
+                                </div>
+                                <div>
+                                    <div class="t-lbl">Número de folio</div>
+                                    <div class="t-meta-val" id="tk-folio">090116320040</div>
+                                </div>
+                                <div>
+                                    <div class="t-lbl">Pago/Payment</div>
+                                    <div class="t-meta-val">MONEDA TIK TOK</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- PANEL DE CONTROL OCULTO (TECLA H) -->
+    <div id="admin-panel">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-700">
+            <div>
+                <h2 class="text-base font-black text-white">🚌 Flota & Boletos LIVE</h2>
+                <p class="text-[11px] text-slate-400">Presiona <b>H</b> para ocultar/mostrar</p>
+            </div>
+            <button onclick="toggleAdminPanel(false)" class="bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-300 text-xs font-extrabold px-3 py-1.5 rounded-lg">
+                Modo OBS (Ocultar)
+            </button>
+        </div>
+
+        <!-- Estado TikFinity -->
+        <div class="bg-slate-900 border border-slate-700 rounded-xl p-2.5 mb-3 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <span id="ws-dot" class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+                <span id="ws-label" class="text-xs font-bold text-slate-300">Desconectado de TikFinity</span>
+            </div>
+            <button onclick="connectTikFinity()" class="text-[11px] bg-sky-600 hover:bg-sky-500 px-2.5 py-1 rounded-md font-bold">
+                Reconectar
+            </button>
+        </div>
+
+        <!-- Botones de Acción Rápida -->
+        <div class="grid grid-cols-2 gap-2 mb-4">
+            <button onclick="simulateTicket()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs py-2.5 rounded-xl shadow transition">
+                🎟️ Simular Boleto
+            </button>
+            <button onclick="clearBus()" class="bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs py-2.5 rounded-xl shadow transition">
+                🔄 Vaciar Autobús
+            </button>
+        </div>
+
+        <!-- Selector de Autobús (Flota) -->
+        <div class="space-y-3 text-xs">
+            <div class="bg-slate-800/70 p-2.5 rounded-xl border border-slate-700">
+                <label class="block text-sky-300 font-extrabold mb-1">1. Modelo de Autobús (Distribución)</label>
+                <select id="in-bus-model" onchange="handleBusModelChange()" class="w-full bg-slate-900 border border-slate-600 rounded-lg px-2.5 py-2 text-white font-bold">
+                    <option value="VOLVO_9800_44">Volvo 9800 (1 Piso • 44 Asientos 2+2)</option>
+                    <option value="VOLVO_9800_DD">Volvo 9800 DD (Doble Piso • 48 Asientos)</option>
+                    <option value="IRIZAR_I8_21">Irizar i8 Ejecutivo (36 Asientos 2+1)</option>
+                    <option value="CUSTOM_22">Personalizado (Cantidad libre 2+2)</option>
+                </select>
+
+                <div id="custom-seats-box" class="hidden mt-2 flex items-center justify-between gap-2">
+                    <span class="text-slate-300 font-semibold">Cantidad de asientos:</span>
+                    <input type="number" id="in-custom-count" value="40" min="12" max="64" step="2" onchange="handleBusModelChange()"
+                        class="w-24 bg-slate-900 border border-slate-600 rounded-lg px-2 py-1 text-white font-bold text-center">
+                </div>
+            </div>
+
+            <!-- Datos de la Ruta -->
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="block text-slate-300 font-bold mb-1">Línea / Marca del Bus</label>
+                    <input type="text" id="in-brand" value="ETN TURISTAR" oninput="updateConfigFromUI()"
+                        class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-white font-bold"
+                        placeholder="Ej. Primera Plus, Parhikuni">
+                </div>
+                <div>
+                    <label class="block text-slate-300 font-bold mb-1">Tipo de Servicio</label>
+                    <input type="text" id="in-service" value="DE LUJO" oninput="updateConfigFromUI()"
+                        class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-white font-bold"
+                        placeholder="Ej. EJECUTIVO / PRIMERA">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="block text-slate-300 font-bold mb-1">Ciudad Origen</label>
+                    <input type="text" id="in-origin" value="MORELIA" oninput="updateConfigFromUI()"
+                        class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-white font-bold">
+                </div>
+                <div>
+                    <label class="block text-slate-300 font-bold mb-1">Ciudad Destino</label>
+                    <input type="text" id="in-destination" value="GUADALAJARA" oninput="updateConfigFromUI()"
+                        class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-white font-bold">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="block text-slate-300 font-bold mb-1">Hora de Salida (Opcional)</label>
+                    <input type="text" id="in-time" value="" oninput="updateConfigFromUI()"
+                        class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-white font-bold"
+                        placeholder="Auto (Hora actual)">
+                </div>
+                <div>
+                    <label class="block text-slate-300 font-bold mb-1">Segundos visible</label>
+                    <input type="number" id="in-duration" value="8" min="3" max="25" oninput="updateConfigFromUI()"
+                        class="w-full bg-slate-800 border border-slate-600 rounded-lg px-2.5 py-1.5 text-white font-bold">
+                </div>
+            </div>
+
+            <!-- Regalo Disparador -->
+            <div class="bg-slate-800/70 p-2.5 rounded-xl border border-slate-700">
+                <label class="block text-slate-300 font-bold mb-1">Regalo de TikTok Activador</label>
+                <input type="text" id="in-gift" value="Eres increíble" oninput="updateConfigFromUI()"
+                    class="w-full bg-slate-900 border border-slate-600 rounded-lg px-2.5 py-1.5 text-white font-bold">
+                <div class="flex items-center justify-between mt-2 text-[11px] text-slate-300">
+                    <label class="flex items-center gap-1.5 cursor-pointer">
+                        <input type="checkbox" id="in-any-gift" onchange="updateConfigFromUI()">
+                        Aceptar cualquier regalo
+                    </label>
+                    <label class="flex items-center gap-1.5 cursor-pointer">
+                        <input type="checkbox" id="in-sound" checked onchange="updateConfigFromUI()">
+                        Sonido impresora
+                    </label>
+                </div>
+            </div>
+
+            <!-- Asignación Manual por si un espectador pide un número -->
+            <div class="bg-slate-800/70 p-2.5 rounded-xl border border-slate-700">
+                <label class="block text-amber-300 font-bold mb-1">Asignar Asiento Manualmente</label>
+                <div class="flex gap-1.5">
+                    <input type="number" id="manual-seat-num" min="1" max="64" placeholder="#"
+                        class="w-16 bg-slate-900 border border-slate-600 rounded-lg px-2 py-1.5 text-white font-bold text-center">
+                    <input type="text" id="manual-user-name" placeholder="@usuario"
+                        class="flex-1 bg-slate-900 border border-slate-600 rounded-lg px-2.5 py-1.5 text-white font-bold">
+                    <button onclick="assignManualSeat()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3 rounded-lg">
+                        Dar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ========================================================================
+           CONFIGURACIÓN Y MODELOS DE FLOTA
+           ======================================================================== */
+        const STORAGE_KEY = 'volvo9800_tiktok_overlay_v2';
+
+        const BUS_PRESETS = {
+            VOLVO_9800_44: {
+                name: 'Volvo 9800 • 44 Asientos (2+2)',
+                totalSeats: 44,
+                type: 'SINGLE_22'
+            },
+            VOLVO_9800_DD: {
+                name: 'Volvo 9800 DD • 48 Asientos (Doble Piso)',
+                totalSeats: 48,
+                type: 'DOUBLE_DECKER'
+            },
+            IRIZAR_I8_21: {
+                name: 'Irizar i8 Ejecutivo • 36 Asientos (2+1)',
+                totalSeats: 36,
+                type: 'SINGLE_21'
+            },
+            CUSTOM_22: {
+                name: 'Autobús Personalizado (2+2)',
+                totalSeats: 40,
+                type: 'SINGLE_22'
+            }
+        };
+
+        let appState = {
+            config: {
+                busModel: 'VOLVO_9800_44',
+                customSeatCount: 40,
+                brand: 'ETN TURISTAR',
+                service: 'DE LUJO',
+                origin: 'MORELIA',
+                destination: 'GUADALAJARA',
+                customTime: '',
+                giftName: 'Eres increíble',
+                anyGift: false,
+                sound: true,
+                duration: 8,
+                travelId: '48077'
+            },
+            seats: Array(44).fill(null)
+        };
+
+        let printQueue = [];
+        let isPrinting = false;
+        let lastBookedSeat = null;
+        let ws = null;
+        let wsTimer = null;
+
+        /* ========================================================================
+           INICIALIZACIÓN
+           ======================================================================== */
+        window.addEventListener('DOMContentLoaded', () => {
+            loadSavedState();
+            syncInputsFromState();
+            renderOverlay();
+            scaleToViewport();
+
+            window.addEventListener('resize', scaleToViewport);
+
+            // Detectar OBS Studio para ocultar automáticamente el panel
+            if (window.obsstudio) {
+                toggleAdminPanel(false);
+                document.getElementById('hint-toggle-btn').style.display = 'none';
+            }
+
+            // Atajo tecla H para ocultar/mostrar menú
+            window.addEventListener('keydown', (e) => {
+                if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+                if (e.key.toLowerCase() === 'h') {
+                    const panel = document.getElementById('admin-panel');
+                    toggleAdminPanel(panel.classList.contains('is-hidden'));
+                }
+            });
+
+            connectTikFinity();
+        });
+
+        function scaleToViewport() {
+            const canvas = document.getElementById('overlay-canvas');
+            const scale = Math.min(window.innerWidth / 1080, window.innerHeight / 1920);
+            canvas.style.transform = `scale(${scale})`;
+        }
+
+        function toggleAdminPanel(show) {
+            const panel = document.getElementById('admin-panel');
+            if (show) {
+                panel.classList.remove('is-hidden');
+                if (!window.obsstudio) document.body.classList.add('editor-mode');
+            } else {
+                panel.classList.add('is-hidden');
+                document.body.classList.remove('editor-mode');
+            }
+        }
+
+        function notify(text) {
+            const el = document.getElementById('toast-banner');
+            el.textContent = text;
+            el.classList.add('visible');
+            setTimeout(() => el.classList.remove('visible'), 2500);
+        }
+
+        /* ========================================================================
+           PERSISTENCIA Y ACTUALIZACIÓN DE CONFIGURACIÓN
+           ======================================================================== */
+        function loadSavedState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                if (parsed.config) appState.config = { ...appState.config, ...parsed.config };
+                const expectedSeats = getTargetSeatCount();
+                if (Array.isArray(parsed.seats)) {
+                    appState.seats = Array(expectedSeats).fill(null).map((_, idx) => parsed.seats[idx] || null);
+                }
+            } catch (e) {
+                console.warn('Error leyendo memoria local:', e);
+            }
+        }
+
+        function persistState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {}
+        }
+
+        function getTargetSeatCount() {
+            const model = appState.config.busModel;
+            if (model === 'CUSTOM_22') {
+                return Math.max(12, Math.min(64, parseInt(appState.config.customSeatCount) || 40));
+            }
+            return BUS_PRESETS[model]?.totalSeats || 44;
+        }
+
+        function syncInputsFromState() {
+            const c = appState.config;
+            document.getElementById('in-bus-model').value = c.busModel;
+            document.getElementById('in-custom-count').value = c.customSeatCount;
+            document.getElementById('custom-seats-box').classList.toggle('hidden', c.busModel !== 'CUSTOM_22');
+            document.getElementById('in-brand').value = c.brand;
+            document.getElementById('in-service').value = c.service;
+            document.getElementById('in-origin').value = c.origin;
+            document.getElementById('in-destination').value = c.destination;
+            document.getElementById('in-time').value = c.customTime;
+            document.getElementById('in-duration').value = c.duration;
+            document.getElementById('in-gift').value = c.giftName;
+            document.getElementById('in-any-gift').checked = c.anyGift;
+            document.getElementById('in-sound').checked = c.sound;
+        }
+
+        function handleBusModelChange() {
+            const newModel = document.getElementById('in-bus-model').value;
+            const customCount = Math.max(12, Math.min(64, parseInt(document.getElementById('in-custom-count').value) || 40));
+
+            appState.config.busModel = newModel;
+            appState.config.customSeatCount = customCount;
+            document.getElementById('custom-seats-box').classList.toggle('hidden', newModel !== 'CUSTOM_22');
+
+            const newTotal = getTargetSeatCount();
+            // Redimensionar arreglo conservando pasajeros actuales si caben
+            appState.seats = Array(newTotal).fill(null).map((_, idx) => appState.seats[idx] || null);
+
+            persistState();
+            renderOverlay();
+            notify(`Autobús cambiado (${newTotal} asientos)`);
+        }
+
+        function updateConfigFromUI() {
+            const c = appState.config;
+            c.brand = document.getElementById('in-brand').value.trim() || 'AUTOBUSES MX';
+            c.service = document.getElementById('in-service').value.trim() || 'DE LUJO';
+            c.origin = document.getElementById('in-origin').value.trim() || 'ORIGEN';
+            c.destination = document.getElementById('in-destination').value.trim() || 'DESTINO';
+            c.customTime = document.getElementById('in-time').value.trim();
+            c.duration = Math.max(3, Math.min(25, parseInt(document.getElementById('in-duration').value) || 8));
+            c.giftName = document.getElementById('in-gift').value.trim() || 'Eres increíble';
+            c.anyGift = document.getElementById('in-any-gift').checked;
+            c.sound = document.getElementById('in-sound').checked;
+
+            persistState();
+            renderOverlay();
+        }
+
+        /* ========================================================================
+           RENDERIZADO DE LISTA DE PASAJEROS Y DIAGRAMAS DE AUTOBÚS
+           ======================================================================== */
+        function pad2(n) {
+            return String(n).padStart(2, '0');
+        }
+
+        function renderOverlay() {
+            const total = appState.seats.length;
+            const free = appState.seats.filter(s => s === null).length;
+
+            // Etiquetas superiores
+            const preset = BUS_PRESETS[appState.config.busModel];
+            const modelTitle = appState.config.busModel === 'CUSTOM_22'
+                ? `Autobús Personalizado • ${total} Asientos (2+2)`
+                : preset.name;
+
+            document.getElementById('hud-bus-label').textContent = modelTitle;
+            document.getElementById('hud-free-spots').textContent = free;
+            document.getElementById('hud-gift-label').textContent = appState.config.anyGift
+                ? '🎁 ENVÍA CUALQUIER REGALO'
+                : `🎁 ENVÍA "${appState.config.giftName.toUpperCase()}"`;
+
+            renderPassengerGrid();
+            renderBusBlueprint();
+        }
+
+        function renderPassengerGrid() {
+            const grid = document.getElementById('passenger-list-grid');
+            grid.innerHTML = '';
+
+            const total = appState.seats.length;
+            const cols = 4;
+            const rows = Math.ceil(total / cols);
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const idx = c * rows + r;
+                    if (idx >= total) {
+                        grid.appendChild(document.createElement('div'));
+                        continue;
+                    }
+                    const seatNum = pad2(idx + 1);
+                    const occupant = appState.seats[idx];
+
+                    const div = document.createElement('div');
+                    div.className = 'passenger-row';
+                    div.innerHTML = `
+                        <span class="p-num ${occupant ? 'taken' : ''}">${seatNum}</span>
+                        <span style="color:#64748b; margin: 0 5px;">•</span>
+                        <span class="p-name ${occupant ? '' : 'empty'}">${occupant ? escapeHtml(occupant.nickname) : '--'}</span>
+                    `;
+                    grid.appendChild(div);
+                }
+            }
+        }
+
+        function renderBusBlueprint() {
+            const container = document.getElementById('bus-blueprint-container');
+            const model = appState.config.busModel;
+            const total = appState.seats.length;
+
+            if (model === 'VOLVO_9800_DD') {
+                container.innerHTML = buildDoubleDeckerHtml();
+            } else if (model === 'IRIZAR_I8_21') {
+                container.innerHTML = buildSingleDeck21Html(total);
+            } else {
+                // Volvo 9800 1 Piso (44 asientos 2+2) o Personalizado 2+2
+                container.innerHTML = buildSingleDeck22Html(total);
+            }
+        }
+
+        /* Diagrama Volvo 9800 1 Piso: 2 asientos arriba (ventanilla/pasillo) + pasillo + 2 asientos abajo (pasillo/ventanilla) */
+        function buildSingleDeck22Html(totalSeats) {
+            const cols = Math.ceil(totalSeats / 4);
+            // En buses mexicanos 2+2:
+            // Lado Izquierdo (Arriba en plano horizontal): Ventanilla (01, 05, 09...) y Pasillo (02, 06, 10...)
+            // Lado Derecho (Abajo en plano horizontal): Pasillo (03, 07, 11...) y Ventanilla (04, 08, 12...)
+            let rowLeftWin = [];
+            let rowLeftAisle = [];
+            let rowRightAisle = [];
+            let rowRightWin = [];
+
+            for (let c = 0; c < cols; c++) {
+                const base = c * 4;
+                rowLeftWin.push(base + 1 <= totalSeats ? base + 1 : null);
+                rowLeftAisle.push(base + 2 <= totalSeats ? base + 2 : null);
+                rowRightAisle.push(base + 3 <= totalSeats ? base + 3 : null);
+                rowRightWin.push(base + 4 <= totalSeats ? base + 4 : null);
+            }
+
+            // Agregar sanitario WC al fondo del lado derecho si es 44 asientos
+            rowLeftWin.push('WC');
+            rowLeftAisle.push('WC');
+            rowRightAisle.push(null);
+            rowRightWin.push(null);
+
+            return `
+                <div class="bus-chassis">
+                    <div class="deck-pill">Salón Único • Configuración 2 + 2</div>
+                    ${buildDriverCabinHtml()}
+                    <div class="cabin-interior">
+                        <div class="seat-line">${rowLeftWin.map(renderSeatCell).join('')}</div>
+                        <div class="seat-line">${rowLeftAisle.map(renderSeatCell).join('')}</div>
+                        <div class="bus-aisle"></div>
+                        <div class="seat-line">${rowRightAisle.map(renderSeatCell).join('')}</div>
+                        <div class="seat-line">${rowRightWin.map(renderSeatCell).join('')}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        /* Diagrama Irizar i8 Ejecutivo 2+1 */
+        function buildSingleDeck21Html(totalSeats) {
+            const cols = Math.ceil(totalSeats / 3);
+            let rowTopWin = [];
+            let rowTopAisle = [];
+            let rowBottomSingle = [];
+
+            for (let c = 0; c < cols; c++) {
+                const base = c * 3;
+                rowTopWin.push(base + 1 <= totalSeats ? base + 1 : null);
+                rowTopAisle.push(base + 2 <= totalSeats ? base + 2 : null);
+                rowBottomSingle.push(base + 3 <= totalSeats ? base + 3 : null);
+            }
+            rowTopWin.push('WC');
+            rowTopAisle.push('WC');
+            rowBottomSingle.push(null);
+
+            return `
+                <div class="bus-chassis">
+                    <div class="deck-pill">Salón Ejecutivo • Configuración 2 + 1</div>
+                    ${buildDriverCabinHtml()}
+                    <div class="cabin-interior">
+                        <div class="seat-line">${rowTopWin.map(renderSeatCell).join('')}</div>
+                        <div class="seat-line">${rowTopAisle.map(renderSeatCell).join('')}</div>
+                        <div class="bus-aisle"></div>
+                        <div class="seat-line">${rowBottomSingle.map(renderSeatCell).join('')}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        /* Diagrama Doble Piso (36 arriba + 12 abajo = 48 asientos) */
+        function buildDoubleDeckerHtml() {
+            // Piso superior: asientos 01 al 36 (9 columnas x 4)
+            let up1 = [], up2 = [], up3 = [], up4 = [];
+            for (let c = 0; c < 9; c++) {
+                const b = c * 4;
+                up1.push(b + 1);
+                up2.push(b + 2);
+                up3.push(b + 3);
+                up4.push(b + 4);
+            }
+            // Piso inferior: asientos 37 al 48 (3 columnas x 4)
+            let lo1 = [null, null, null, 37, 41, 45, 'WC'];
+            let lo2 = [null, null, null, 38, 42, 46, 'WC'];
+            let lo3 = [null, null, null, 39, 43, 47, null];
+            let lo4 = [null, null, null, 40, 44, 48, null];
+
+            return `
+                <div class="bus-chassis">
+                    <div class="deck-pill">Piso Superior (01 - 36)</div>
+                    ${buildDriverCabinHtml()}
+                    <div class="cabin-interior">
+                        <div class="seat-line">${up1.map(renderSeatCell).join('')}</div>
+                        <div class="seat-line">${up2.map(renderSeatCell).join('')}</div>
+                        <div class="bus-aisle"></div>
+                        <div class="seat-line">${up3.map(renderSeatCell).join('')}</div>
+                        <div class="seat-line">${up4.map(renderSeatCell).join('')}</div>
+                    </div>
+                </div>
+                <div class="bus-chassis">
+                    <div class="deck-pill">Piso Inferior (37 - 48)</div>
+                    <div class="cabin-interior">
+                        <div class="seat-line">${lo1.map(renderSeatCell).join('')}</div>
+                        <div class="seat-line">${lo2.map(renderSeatCell).join('')}</div>
+                        <div class="bus-aisle"></div>
+                        <div class="seat-line">${lo3.map(renderSeatCell).join('')}</div>
+                        <div class="seat-line">${lo4.map(renderSeatCell).join('')}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function buildDriverCabinHtml() {
+            return `
+                <div class="driver-cabin">
+                    <div class="door-step">PTA</div>
+                    <div class="steering-wheel-box" title="Operador">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                            <circle cx="12" cy="12" r="9"/>
+                            <circle cx="12" cy="12" r="2.5"/>
+                            <path d="M12 3v6.5M4.5 15.5l5.3-2.5M19.5 15.5l-5.3-2.5"/>
+                        </svg>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderSeatCell(val) {
+            if (val === null) return `<div class="spacer-cell"></div>`;
+            if (val === 'WC') return `<div class="wc-cell">WC</div>`;
+
+            const isOccupied = appState.seats[val - 1] !== null;
+            const isRecent = lastBookedSeat === val;
+            return `<div class="seat-cell ${isOccupied ? 'occupied' : ''} ${isRecent ? 'recent' : ''}">${pad2(val)}</div>`;
+        }
+
+        /* ========================================================================
+           ASIGNACIÓN DE BOLETO Y COLA DE IMPRESIÓN TÉRMICA
+           ======================================================================== */
+        function bookTicket(user, specificSeatIndex = -1) {
+            let targetIdx = specificSeatIndex;
+            if (targetIdx < 0 || targetIdx >= appState.seats.length || appState.seats[targetIdx] !== null) {
+                targetIdx = appState.seats.findIndex(s => s === null);
+            }
+
+            if (targetIdx === -1) {
+                notify('¡Autobús lleno! Vacía el bus para una nueva salida.');
+                return;
+            }
+
+            const seatNumber = targetIdx + 1;
+            const ticketData = {
+                seatNumber,
+                nickname: user.nickname || user.uniqueId || 'Pasajero VIP',
+                uniqueId: user.uniqueId || 'pasajero_tiktok',
+                avatarUrl: user.avatarUrl || 'https://placehold.co/150x150/1e293b/ffffff?text=VIP',
+                giftName: user.giftName || appState.config.giftName,
+                count: user.count || 1,
+                date: new Date()
+            };
+
+            appState.seats[targetIdx] = ticketData;
+            lastBookedSeat = seatNumber;
+            persistState();
+            renderOverlay();
+
+            printQueue.push(ticketData);
+            runPrintQueue();
+        }
+
+        function runPrintQueue() {
+            if (isPrinting || printQueue.length === 0) return;
+            isPrinting = true;
+
+            const tk = printQueue.shift();
+            fillTicketDOM(tk);
+
+            const wrapper = document.getElementById('printer-wrapper');
+            const ticketEl = document.getElementById('thermal-ticket');
+
+            ticketEl.classList.remove('slide-in', 'slide-out');
+            void ticketEl.offsetWidth;
+
+            wrapper.classList.add('active');
+            ticketEl.classList.add('slide-in');
+
+            if (appState.config.sound) {
+                playPrinterSound();
+            }
+
+            const stayMs = appState.config.duration * 1000;
+
+            setTimeout(() => {
+                ticketEl.classList.remove('slide-in');
+                ticketEl.classList.add('slide-out');
+
+                setTimeout(() => {
+                    wrapper.classList.remove('active');
+                    ticketEl.classList.remove('slide-out');
+                    isPrinting = false;
+                    runPrintQueue();
+                }, 850);
+            }, stayMs);
+        }
+
+        function fillTicketDOM(tk) {
+            document.getElementById('tk-seat').textContent = pad2(tk.seatNumber);
+            document.getElementById('tk-purchase-type').textContent = tk.count > 1 ? `COMPRA MULTIPLE (${tk.count})` : 'COMPRA ÚNICA';
+            document.getElementById('tk-user').textContent = tk.uniqueId.startsWith('@') ? tk.uniqueId : `@${tk.uniqueId}`;
+            document.getElementById('tk-price').textContent = `${tk.count} ${tk.giftName.toUpperCase()}`;
+
+            const img = document.getElementById('tk-avatar');
+            img.src = tk.avatarUrl;
+            img.onerror = () => { img.src = 'https://placehold.co/150x150/4c1d95/ffffff?text=VIP'; };
+
+            document.getElementById('tk-brand-box').innerHTML = `<div class="brand-text-badge">${escapeHtml(appState.config.brand)}</div>`;
+            document.getElementById('tk-origin').textContent = appState.config.origin;
+            document.getElementById('tk-destination').textContent = appState.config.destination;
+            document.getElementById('tk-service').textContent = appState.config.service;
+            document.getElementById('tk-travel').textContent = appState.config.travelId;
+
+            const d = tk.date;
+            const days = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
+            const months = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+            const timeStr = appState.config.customTime || `${pad2(d.getHours())}:${pad2(d.getMinutes())} h`;
+            document.getElementById('tk-datetime').innerHTML = `${days[d.getDay()]} ${d.getDate()} ${months[d.getMonth()]} &nbsp; ${escapeHtml(timeStr)}`;
+
+            document.getElementById('tk-op').textContent = '2000' + Math.floor(10000000 + Math.random() * 89999999);
+            document.getElementById('tk-folio').textContent = '0901' + Math.floor(10000000 + Math.random() * 89999999);
+        }
+
+        /* ========================================================================
+           SONIDO SINTETIZADO DE IMPRESORA TÉRMICA
+           ======================================================================== */
+        function playPrinterSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioCtx();
+                const duration = 1.1;
+                const bufferSize = ctx.sampleRate * duration;
+                const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+
+                for (let i = 0; i < bufferSize; i++) {
+                    const pulse = Math.sin(i * 0.095) > 0 ? 1 : 0.3;
+                    data[i] = (Math.random() * 2 - 1) * pulse * 0.2;
+                }
+
+                const src = ctx.createBufferSource();
+                src.buffer = buffer;
+
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = 1900;
+                filter.Q.value = 1.7;
+
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(0.01, ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.32, ctx.currentTime + 0.08);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+
+                src.connect(filter);
+                filter.connect(gain);
+                gain.connect(ctx.destination);
+                src.start();
+            } catch (e) {}
+        }
+
+        /* ========================================================================
+           CONEXIÓN WEBSOCKET TIKFINITY (ws://localhost:21213/)
+           ======================================================================== */
+        function connectTikFinity() {
+            if (ws) { try { ws.close(); } catch (_) {} }
+            clearTimeout(wsTimer);
+
+            const dot = document.getElementById('ws-dot');
+            const lbl = document.getElementById('ws-label');
+
+            try {
+                ws = new WebSocket('ws://localhost:21213/');
+
+                ws.onopen = () => {
+                    dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+                    lbl.textContent = 'Conectado a TikFinity (En vivo)';
+                    lbl.className = 'text-xs font-bold text-emerald-400';
+                };
+
+                ws.onmessage = (ev) => {
+                    try {
+                        const msg = JSON.parse(ev.data);
+                        if (msg.event !== 'gift' || !msg.data) return;
+                        const d = msg.data;
+                        if (d.giftType === 1 && !d.repeatEnd) return;
+
+                        const incoming = (d.giftName || '').trim().toLowerCase();
+                        const expected = appState.config.giftName.trim().toLowerCase();
+
+                        if (!appState.config.anyGift && incoming !== expected) return;
+
+                        bookTicket({
+                            nickname: d.nickname || d.uniqueId,
+                            uniqueId: d.uniqueId || d.nickname,
+                            avatarUrl: d.profilePictureUrl,
+                            giftName: d.giftName || appState.config.giftName,
+                            count: d.repeatCount || 1
+                        });
+                    } catch (err) {}
+                };
+
+                ws.onclose = () => {
+                    dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse';
+                    lbl.textContent = 'Desconectado (Reintentando...)';
+                    lbl.className = 'text-xs font-bold text-rose-400';
+                    wsTimer = setTimeout(connectTikFinity, 5000);
+                };
+
+                ws.onerror = () => ws.close();
+            } catch (e) {
+                wsTimer = setTimeout(connectTikFinity, 5000);
+            }
+        }
+
+        /* ========================================================================
+           SIMULADOR Y UTILIDADES DEL OPERADOR
+           ======================================================================== */
+        function simulateTicket() {
+            const samples = [
+                { nickname: 'Aldo López 23', uniqueId: 'aldogaimer3' },
+                { nickname: 'OSCAR MX', uniqueId: 'oscar_buses' },
+                { nickname: 'Elias Martinez', uniqueId: 'elias.volvo9800' },
+                { nickname: 'El tavo Gamer', uniqueId: 'eltavogamer' },
+                { nickname: 'Pedro Lopez', uniqueId: 'pedrolopez_ats' }
+            ];
+            const pick = samples[Math.floor(Math.random() * samples.length)];
+            bookTicket({
+                nickname: pick.nickname,
+                uniqueId: pick.uniqueId,
+                avatarUrl: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(pick.uniqueId + Date.now())}`,
+                giftName: appState.config.giftName,
+                count: 1
+            });
+        }
+
+        function assignManualSeat() {
+            const num = parseInt(document.getElementById('manual-seat-num').value);
+            const user = document.getElementById('manual-user-name').value.trim();
+            if (!user) {
+                notify('Escribe el nombre o @usuario');
+                return;
+            }
+            const idx = (!isNaN(num) && num >= 1 && num <= appState.seats.length) ? num - 1 : -1;
+            bookTicket({
+                nickname: user.replace(/^@/, ''),
+                uniqueId: user,
+                giftName: appState.config.giftName,
+                count: 1
+            }, idx);
+            document.getElementById('manual-seat-num').value = '';
+            document.getElementById('manual-user-name').value = '';
+        }
+
+        function clearBus() {
+            const total = getTargetSeatCount();
+            appState.seats = Array(total).fill(null);
+            appState.config.travelId = String(Math.floor(40000 + Math.random() * 59999));
+            lastBookedSeat = null;
+            printQueue = [];
+            persistState();
+            renderOverlay();
+            notify('Autobús vacío y listo para nueva salida');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
